@@ -33,11 +33,7 @@ jobs:
           set -e
           HOST="${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
           SSH_CMD="ssh -p ${{ secrets.SSH_PORT }}"
-          DIR='${{ secrets.DEPLOY_PATH }}'
-          if [ -z "$DIR" ]; then
-            DIR="HRMS-Mobile1"
-          fi
-          $SSH_CMD "$HOST" "mkdir -p ~/$DIR"
+          DIR="highpeaksco/HRMS_Mobile"
           echo "Uploading to ~/$DIR"
           rsync -rlzct --no-perms -e "$SSH_CMD" \
             --exclude='/.git/' --exclude='/.github/' --exclude='/.env' \
@@ -48,10 +44,7 @@ jobs:
       - name: Clear Laravel views
         run: |
           set +e
-          DIR='${{ secrets.DEPLOY_PATH }}'
-          if [ -z "$DIR" ]; then
-            DIR="HRMS-Mobile1"
-          fi
+          DIR="highpeaksco/HRMS_Mobile"
           ssh -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             "if [ -f ~/$DIR/artisan ]; then cd ~/$DIR && php artisan view:clear && php artisan cache:clear && php artisan config:clear; fi"
           true
