@@ -33,39 +33,25 @@ jobs:
           set -e
           HOST="${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
           SSH_CMD="ssh -p ${{ secrets.SSH_PORT }}"
-          CUSTOM='${{ secrets.DEPLOY_PATH }}'
-          if [ -n "$CUSTOM" ]; then
-            CANDIDATES="$CUSTOM"
-          else
-            CANDIDATES="highpeaksco/HRMS-Mobile1 HRMS-Mobile1 hrms-mobile.highpeaksco.net"
+          DIR='${{ secrets.DEPLOY_PATH }}'
+          if [ -z "$DIR" ]; then
+            DIR="HRMS-Mobile1"
           fi
-          TARGETS=""
-          for dir in $CANDIDATES; do
-            if $SSH_CMD "$HOST" "test -d ~/$dir -o -d $dir"; then
-              echo "Uploading to $dir"
-              rsync -rlzct --no-perms -e "$SSH_CMD" \
-                --exclude='/.git/' --exclude='/.github/' --exclude='/.env' \
-                --exclude='/node_modules/' --exclude='/vendor/' \
-                --exclude='/storage/' --exclude='/bootstrap/cache/' \
-                ./ "$HOST:$dir/"
-              TARGETS="$TARGETS $dir"
-            else
-              echo "Skip missing $dir"
-            fi
-          done
-          if [ -z "$TARGETS" ]; then
-            echo "No deploy folders found. Set secret DEPLOY_PATH to the live HRMS-Mobile1 folder."
-            exit 1
-          fi
-          echo "TARGETS=$TARGETS" >> "$GITHUB_ENV"
+          $SSH_CMD "$HOST" "mkdir -p ~/$DIR"
+          echo "Uploading to ~/$DIR"
+          rsync -rlzct --no-perms -e "$SSH_CMD" \
+            --exclude='/.git/' --exclude='/.github/' --exclude='/.env' \
+            --exclude='/node_modules/' --exclude='/vendor/' \
+            --exclude='/storage/' --exclude='/bootstrap/cache/' \
+            ./ "$HOST:$DIR/"
 
       - name: Clear Laravel views
         run: |
           set +e
-          HOST="${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
-          for dir in highpeaksco/HRMS-Mobile1 HRMS-Mobile1 hrms-mobile.highpeaksco.net ${{ secrets.DEPLOY_PATH }}; do
-            [ -z "$dir" ] && continue
-            ssh -p "${{ secrets.SSH_PORT }}" "$HOST" \
-              "if [ -f ~/$dir/artisan ]; then cd ~/$dir && php artisan view:clear && php artisan cache:clear && php artisan config:clear; fi"
-          done
+          DIR='${{ secrets.DEPLOY_PATH }}'
+          if [ -z "$DIR" ]; then
+            DIR="HRMS-Mobile1"
+          fi
+          ssh -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            "if [ -f ~/$DIR/artisan ]; then cd ~/$DIR && php artisan view:clear && php artisan cache:clear && php artisan config:clear; fi"
           true
