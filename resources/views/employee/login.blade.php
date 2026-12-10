@@ -16,10 +16,12 @@
         body {
             font-family: 'Tajawal', 'Segoe UI', sans-serif;
             min-height: 100vh;
+            min-height: 100svh;
+            min-height: 100dvh;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+            padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
             background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
             position: relative;
             overflow: hidden;

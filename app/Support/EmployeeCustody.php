@@ -32,6 +32,49 @@ class EmployeeCustody
         }
     }
 
+    public static function labelFor(string $type, int $id, array $items = []): array
+    {
+        $key = $type . ':' . $id;
+        foreach ($items as $item) {
+            if (($item['key'] ?? '') === $key) {
+                return [
+                    'kind' => $item['kind'],
+                    'label' => $item['label'],
+                ];
+            }
+        }
+
+        $kind = $type === 'vehicle' ? 'سيارة' : 'جهاز';
+        $label = self::lookupAssetName($type, $id);
+
+        return [
+            'kind' => $kind,
+            'label' => $label !== '' ? $label : $kind,
+        ];
+    }
+
+    private static function lookupAssetName(string $type, int $id): string
+    {
+        try {
+            if ($type === 'vehicle') {
+                $vehicle = DB::table('vehicles')->where('id', $id)->first(['name', 'plate_number']);
+                if ($vehicle) {
+                    return trim($vehicle->name . ' — ' . $vehicle->plate_number, ' —');
+                }
+            }
+
+            if ($type === 'device') {
+                $device = DB::table('devices')->where('id', $id)->first(['name', 'brand', 'type']);
+                if ($device) {
+                    return trim(($device->name ?: $device->type) . ($device->brand ? ' · ' . $device->brand : ''));
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return '';
+    }
+
     private static function vehicles(int $employeeId): array
     {
         foreach (['v_employee_vehicles', 'vehicle_assignments'] as $source) {

@@ -32,8 +32,15 @@ class CustodyMaintenanceController extends Controller
             $mine = DB::table('custody_maintenance_requests')
                 ->where('employee_id', $employee->id)
                 ->latest()
-                ->limit(20)
-                ->get();
+                ->limit(5)
+                ->get()
+                ->map(function ($row) use ($items) {
+                    $named = EmployeeCustody::labelFor((string) $row->asset_type, (int) $row->asset_id, $items);
+                    $row->asset_kind = $named['kind'];
+                    $row->asset_label = $named['label'];
+
+                    return $row;
+                });
         }
 
         return view('employee.maintenance.index', compact('employee', 'items', 'openKeys', 'mine', 'requestsReady'));
