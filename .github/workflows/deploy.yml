@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 env:
-  DEPLOY_PATH: /var/www/7f9062a6-5294-43b4-9e83-58c8b7343d7a/highpeaksco/HRMS_Mobile
+  # Relative to SSH home. Absolute /var/www/<uuid>/... fails inside MilesWeb chroot.
+  DEPLOY_PATH: highpeaksco/HRMS_Mobile
 
 jobs:
   deploy:
@@ -24,7 +25,7 @@ jobs:
       - name: Ensure remote directory
         run: |
           ssh -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "mkdir -p '${{ env.DEPLOY_PATH }}'"
+            "mkdir -p ~/${{ env.DEPLOY_PATH }}"
 
       - name: Upload files
         run: |
