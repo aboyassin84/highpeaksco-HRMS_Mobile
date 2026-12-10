@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
 
 env:
-  # Relative to SSH home. Absolute /var/www/<uuid>/... fails inside MilesWeb chroot.
-  DEPLOY_PATH: highpeaksco/HRMS_Mobile
+  # Subdomain folder on the highpeaksco.net account (not asas-estates.com).
+  # Override with repo secret DEPLOY_PATH if the panel folder name differs.
+  DEPLOY_PATH: ${{ secrets.DEPLOY_PATH != '' && secrets.DEPLOY_PATH || 'hrms-mobile.highpeaksco.net' }}
 
 jobs:
   deploy:
@@ -22,10 +23,20 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Ensure remote directory
+      - name: Verify remote account
         run: |
-          ssh -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "mkdir -p ~/${{ env.DEPLOY_PATH }}"
+          set -e
+          REMOTE_INFO=$(ssh -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" 'pwd; ls -1')
+          echo "$REMOTE_INFO"
+          if echo "$REMOTE_INFO" | grep -q 'cec62614-d716-4ee1-ac74-52b6b2a39dec'; then
+            echo "SSH connected to asas-estates.com. Set SSH_HOST/SSH_USER/SSH_PRIVATE_KEY to highpeaksco.net (highpeak2)."
+            exit 1
+          fi
+          if ! echo "$REMOTE_INFO" | grep -qx '${{ env.DEPLOY_PATH }}' && ! echo "$REMOTE_INFO" | grep -q '/${{ env.DEPLOY_PATH }}$'; then
+            echo "Deploy folder '${{ env.DEPLOY_PATH }}' was not found in the SSH home listing above."
+            echo "In MilesWeb File Manager choose ACTIVE SITE highpeaksco.net, copy the subdomain folder name, and set secret DEPLOY_PATH."
+            exit 1
+          fi
 
       - name: Upload files
         run: |
@@ -33,4 +44,4 @@ jobs:
             --exclude='/.git/' --exclude='/.github/' --exclude='/.env' \
             --exclude='/node_modules/' --exclude='/vendor/' \
             --exclude='/storage/' --exclude='/bootstrap/cache/' \
-            ./ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/
+            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/"
