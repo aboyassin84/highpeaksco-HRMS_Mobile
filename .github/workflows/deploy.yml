@@ -6,9 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  # Same SSH account as asas-estates.com. Only the site folder differs.
-  # Override with secret DEPLOY_PATH if the panel folder name is different.
-  DEPLOY_PATH: ${{ secrets.DEPLOY_PATH != '' && secrets.DEPLOY_PATH || '/var/www/cec62614-d716-4ee1-ac74-52b6b2a39dec/hrms-mobile.highpeaksco.net' }}
+  SITE_ROOT: /var/www/cec62614-d716-4ee1-ac74-52b6b2a39dec
 
 jobs:
   deploy:
@@ -23,10 +21,51 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
+      - name: Mark this release
+        run: |
+          mkdir -p public
+          echo "${GITHUB_SHA} ${GITHUB_RUN_ID} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > public/deploy-stamp.txt
+
+      - name: Find live app folders
+        id: dirs
+        run: |
+          set -e
+          ssh -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            'ls -ld ${{ env.SITE_ROOT }}/highpeaksco/HRMS_Mobile ${{ env.SITE_ROOT }}/hrms-mobile.highpeaksco.net ${{ env.SITE_ROOT }}/highpeaksco/HRMS_Mobile/public 2>/dev/null || true'
+
       - name: Upload files
         run: |
-          rsync -rlzc --no-perms -e "ssh -p ${{ secrets.SSH_PORT }}" \
-            --exclude='/.git/' --exclude='/.github/' --exclude='/.env' \
-            --exclude='/node_modules/' --exclude='/vendor/' \
-            --exclude='/storage/' --exclude='/bootstrap/cache/' \
-            ./ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ env.DEPLOY_PATH }}/
+          set -e
+          SSH=(ssh -p "${{ secrets.SSH_PORT }}")
+          HOST="${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
+          TARGETS=""
+          for dir in \
+            "${{ env.SITE_ROOT }}/highpeaksco/HRMS_Mobile" \
+            "${{ env.SITE_ROOT }}/hrms-mobile.highpeaksco.net"
+          do
+            if "${SSH[@]}" "$HOST" "test -d $dir"; then
+              echo "Uploading to $dir"
+              rsync -rlzct --no-perms -e "ssh -p ${{ secrets.SSH_PORT }}" \
+                --exclude='/.git/' --exclude='/.github/' --exclude='/.env' \
+                --exclude='/node_modules/' --exclude='/vendor/' \
+                --exclude='/storage/' --exclude='/bootstrap/cache/' \
+                ./ "$HOST:$dir/"
+              TARGETS="$TARGETS $dir"
+            else
+              echo "Skip missing $dir"
+            fi
+          done
+          if [ -z "$TARGETS" ]; then
+            echo "No deploy folders found."
+            exit 1
+          fi
+          echo "TARGETS=$TARGETS" >> "$GITHUB_ENV"
+
+      - name: Clear Laravel views
+        run: |
+          set +e
+          for dir in ${{ env.SITE_ROOT }}/highpeaksco/HRMS_Mobile ${{ env.SITE_ROOT }}/hrms-mobile.highpeaksco.net; do
+            ssh -p "${{ secrets.SSH_PORT }}" "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+              "if [ -f $dir/artisan ]; then cd $dir && (php artisan view:clear; php artisan cache:clear; php artisan config:clear); fi"
+          done
+          true
