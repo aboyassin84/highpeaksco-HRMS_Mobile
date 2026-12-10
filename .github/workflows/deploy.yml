@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  DEPLOY_PATH: /var/www/cec62614-d716-4ee1-ac74-52b6b2a39dec/highpeaksco/HRMS_Mobile/public # <--- المسار الجديد
+  DEPLOY_PATH: ~/highpeaksco/HRMS_Mobile/public
 
 jobs:
   deploy:
