@@ -1,4 +1,4 @@
-name: Deploy HighPeaks HRMS_Mobile  
+name: Deploy HighPeaks HRMS_Mobile
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  DEPLOY_PATH: /var/www/7f9062a6-5294-43b4-9e83-58c8b7343d7a/highpeaksco/HRMS_Mobile/public
+  DEPLOY_PATH: /var/www/7f9062a6-5294-43b4-9e83-58c8b7343d7a/highpeaksco/HRMS_Mobile
 
 jobs:
   deploy:
@@ -20,6 +20,11 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Ensure remote directory
+        run: |
+          ssh -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            "mkdir -p '${{ env.DEPLOY_PATH }}'"
 
       - name: Upload files
         run: |
