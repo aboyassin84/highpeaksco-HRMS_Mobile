@@ -32,7 +32,18 @@ class CustodyMaintenanceController extends Controller
             $data = $payload['data'] ?? [];
             $items = $data['items'] ?? [];
             $openKeys = $data['open_keys'] ?? [];
-            $mine = collect($data['requests'] ?? [])->map(fn ($row) => (object) $row);
+            $itemMap = collect(is_array($items) ? $items : [])->keyBy('key');
+            $mine = collect($data['requests'] ?? [])
+                ->map(fn ($row) => (object) $row)
+                ->take(5)
+                ->map(function ($row) use ($itemMap) {
+                    $key = (string) ($row->asset_type ?? '').':'.(string) ($row->asset_id ?? '');
+                    $named = $itemMap->get($key);
+                    $row->asset_kind = $named['kind'] ?? (($row->asset_type ?? '') === 'vehicle' ? 'سيارة' : 'جهاز');
+                    $row->asset_label = $named['label'] ?? '';
+
+                    return $row;
+                });
         } catch (RuntimeException) {
             $requestsReady = false;
         }

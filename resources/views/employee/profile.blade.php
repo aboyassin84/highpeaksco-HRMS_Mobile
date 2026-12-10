@@ -650,6 +650,24 @@ body{
 
 }
 
+.profile-container{
+    max-width:520px !important;
+    padding:10px 14px 8px !important;
+}
+.profile-hero{
+    border-radius:22px !important;
+    padding:16px 14px !important;
+    margin-bottom:12px !important;
+}
+.profile-avatar,
+.avatar-placeholder{
+    width:72px !important;
+    height:72px !important;
+}
+.hero-content{ gap:12px !important; }
+.quick-grid{ gap:8px !important; }
+.quick-card{ padding:12px 10px !important; border-radius:16px !important; }
+
 </style>
 
 <div class="profile-container">

@@ -42,9 +42,9 @@
 
 <style>
     .req-page {
-        width: min(760px, calc(100% - 20px));
+        width: min(520px, 100%);
         margin: 0 auto;
-        padding: 8px 0 24px;
+        padding: 8px 0 8px;
         text-align: center;
     }
     .req-hero {
@@ -104,8 +104,9 @@
         border: 1px solid #e2e8f0;
         background: #fff;
         border-radius: 20px;
-        padding: 16px 8px 14px;
+        padding: 12px 6px 10px;
         cursor: pointer;
+        min-height: 84px;
         transition: .2s ease;
         box-shadow: 0 6px 16px rgba(15, 23, 42, .04);
     }

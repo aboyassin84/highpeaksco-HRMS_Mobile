@@ -35,12 +35,12 @@
     .pay-month {
         background: rgba(255,255,255,.08);
         border: 1px solid rgba(201,168,76,.28);
-        border-radius: 18px;
-        padding: 10px;
+        border-radius: 16px;
+        padding: 8px;
         display: grid;
-        grid-template-columns: 1fr auto;
+        grid-template-columns: 1fr;
         gap: 8px;
-        align-items: center;
+        align-items: stretch;
     }
     .pay-month select {
         width: 100%;
