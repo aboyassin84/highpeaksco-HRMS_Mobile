@@ -1,0 +1,9 @@
+<!-- bottom-nav.blade.php -->
+<div style="position:fixed; bottom:0; left:0; right:0; background:rgba(10,20,30,0.95); backdrop-filter:blur(20px); display:flex; justify-content:space-around; padding:6px 0 14px; border-top:1px solid rgba(255,215,0,0.2); z-index:1000">
+    <div style="display:flex; flex-direction:column; align-items:center; gap:2px; color:#ffd700; font-size:9px; cursor:pointer" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fas fa-home" style="font-size:18px"></i><span>الرئيسية</span></div>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:2px; color:rgba(255,255,255,0.5); font-size:9px; cursor:pointer" onclick="openQuranModal()"><i class="fas fa-quran" style="font-size:18px"></i><span>المصحف</span></div>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:2px; color:rgba(255,255,255,0.5); font-size:9px; cursor:pointer" onclick="openHadithModal()"><i class="fas fa-hadith" style="font-size:18px"></i><span>الأحاديث</span></div>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:2px; color:rgba(255,255,255,0.5); font-size:9px; cursor:pointer" onclick="document.querySelector('.deeds-counter').scrollIntoView({behavior:'smooth'})"><i class="fas fa-chart-simple" style="font-size:18px"></i><span>نقاطي</span></div>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:2px; color:rgba(255,255,255,0.5); font-size:9px; cursor:pointer" onclick="document.querySelector('.ethereal-card:first-child').scrollIntoView({behavior:'smooth'})"><i class="fas fa-praying-hands" style="font-size:18px"></i><span>السبحة</span></div>
+</div>
+<style>body{padding-bottom:65px} .toast-success{bottom:75px}</style>
