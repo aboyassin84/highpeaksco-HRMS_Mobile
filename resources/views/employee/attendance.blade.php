@@ -7,9 +7,9 @@
 <style>
     .month-card {
         background: #fff;
-        border-radius: 18px;
-        margin-bottom: 10px;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, .08);
+        border-radius: 24px;
+        margin-bottom: 12px;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, .1);
         overflow: hidden;
         border: 1px solid rgba(15, 23, 42, .05);
     }

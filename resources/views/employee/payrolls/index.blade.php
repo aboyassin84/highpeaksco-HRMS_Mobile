@@ -35,12 +35,12 @@
     .pay-month {
         background: rgba(255,255,255,.08);
         border: 1px solid rgba(201,168,76,.28);
-        border-radius: 16px;
-        padding: 8px;
+        border-radius: 18px;
+        padding: 10px;
         display: grid;
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr auto;
         gap: 8px;
-        align-items: stretch;
+        align-items: center;
     }
     .pay-month select {
         width: 100%;
@@ -109,6 +109,16 @@
     .net-currency { color: #c9a84c; font-weight: 800; font-size: .9rem; }
     .net-conversion { margin-top: 4px; color: #64748b; font-size: .78rem; font-weight: 700; }
     .slip-meta { font-size: .75rem; color: #94a3b8; margin-top: 6px; }
+    .meal-payout {
+        margin: 14px auto 0;
+        padding: 10px 14px;
+        max-width: 280px;
+        border-radius: 16px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+    }
+    .meal-payout .net-label { margin-bottom: 4px; }
+    .meal-payout-value { font-size: 1.15rem; font-weight: 800; color: #166534; }
 
     .slip-body { padding: 6px 16px 20px; }
     .stat-row {
@@ -214,7 +224,9 @@
         .stat-row { grid-template-columns: repeat(4, 1fr); }
     }
     @media (max-width: 420px) {
+        .pay-month { grid-template-columns: 1fr; }
         .stat-row { grid-template-columns: 1fr 1fr; }
+        .pay-page { width: calc(100% - 12px); }
     }
 </style>
 

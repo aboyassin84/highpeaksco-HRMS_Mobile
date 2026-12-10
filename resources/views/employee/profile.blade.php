@@ -68,12 +68,11 @@ body{
     margin-bottom:18px;
 
     background:
-        radial-gradient(circle at 12% 20%, rgba(201,168,76,.28), transparent 36%),
         linear-gradient(
             135deg,
-            #0b1220 0%,
-            #1e293b 58%,
-            #0f172a 100%
+            #6366f1 0%,
+            #8b5cf6 50%,
+            #a855f7 100%
         );
 
     color:white;
@@ -650,24 +649,6 @@ body{
     }
 
 }
-
-.profile-container{
-    max-width:520px !important;
-    padding:10px 14px 8px !important;
-}
-.profile-hero{
-    border-radius:22px !important;
-    padding:16px 14px !important;
-    margin-bottom:12px !important;
-}
-.profile-avatar,
-.avatar-placeholder{
-    width:72px !important;
-    height:72px !important;
-}
-.hero-content{ gap:12px !important; }
-.quick-grid{ gap:8px !important; }
-.quick-card{ padding:12px 10px !important; border-radius:16px !important; }
 
 </style>
 

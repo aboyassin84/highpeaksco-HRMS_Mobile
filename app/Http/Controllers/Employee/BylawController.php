@@ -1,17 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Employee;
 
+use App\Http\Controllers\Concerns\ResolvesPortalEmployee;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+use RuntimeException;
 
 class BylawController extends Controller
 {
-    public function index()
+    use ResolvesPortalEmployee;
+
+    public function index(): View|RedirectResponse
     {
+        $employee = $this->currentEmployee();
+        if ($employee instanceof RedirectResponse) {
+            return $employee;
+        }
+
+        $bylaw = null;
         try {
-            $bylaw = DB::table('portal_company_bylaws')->orderByDesc('id')->first();
-        } catch (\Throwable $e) {
+            $payload = $this->hrms()->get('bylaw');
+            if (! empty($payload['data']) && is_array($payload['data'])) {
+                $bylaw = (object) $payload['data'];
+            }
+        } catch (RuntimeException) {
             $bylaw = null;
         }
 

@@ -1,63 +1,50 @@
 <?php
-// app/Http/Controllers/Employee/ProfileController.php
+
+declare(strict_types=1);
 
 namespace App\Http\Controllers\Employee;
 
+use App\Http\Controllers\Concerns\ResolvesPortalEmployee;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+use RuntimeException;
 
 class ProfileController extends Controller
 {
-    public function show()
+    use ResolvesPortalEmployee;
+
+    public function show(): View|RedirectResponse
     {
-        $employeeId = Session::get('employee_id');
-        
-        if (!$employeeId) {
-            return redirect()->route('employee.login');
+        $employee = $this->currentEmployee();
+        if ($employee instanceof RedirectResponse) {
+            return $employee;
         }
-        
-        // جلب بيانات الموظف من الـ View
-        $employee = DB::table('v_employees_portal_full')
-            ->where('id', $employeeId)
-            ->first();
-        
-        if (!$employee) {
-            Session::flush();
-            return redirect()->route('employee.login')->withErrors(['error' => 'الموظف غير موجود']);
-        }
-        
-        // إضافة رابط الصورة (يتم عرضها عبر Route مخصص)
+
         if ($employee->photo) {
             $employee->photo_url = route('employee.image.show', ['path' => $employee->photo]);
         }
-        
-        // جلب المستندات
-        $documents = DB::table('v_employee_documents')
-            ->where('employee_id', $employeeId)
-            ->orderBy('created_at', 'desc')
-            ->get();
-        
-        // معالجة المستندات وإضافة روابط العرض والتحميل
-        $documents = $documents->map(function($doc) {
-            $ext = pathinfo($doc->file_path, PATHINFO_EXTENSION);
-            $doc->is_image = in_array(strtolower($ext), ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
-            $doc->view_url = route('employee.image.show', ['path' => $doc->file_path]);
-            $doc->download_url = route('employee.image.download', ['path' => $doc->file_path]);
-            $doc->extension = strtolower($ext);
-            return $doc;
-        });
-        
-        // تصنيف المستندات
-        $images = $documents->filter(function($doc) {
-            return $doc->is_image;
-        });
-        
-        $files = $documents->filter(function($doc) {
-            return !$doc->is_image;
-        });
-        
+
+        $documents = collect();
+        try {
+            $payload = $this->hrms()->get('employee/'.(int) $employee->id.'/documents');
+            $documents = collect($payload['data'] ?? [])->map(function ($doc) {
+                $doc = (object) $doc;
+                $ext = strtolower((string) pathinfo((string) ($doc->file_path ?? ''), PATHINFO_EXTENSION));
+                $doc->is_image = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'], true);
+                $doc->view_url = route('employee.image.show', ['path' => $doc->file_path]);
+                $doc->download_url = route('employee.image.download', ['path' => $doc->file_path]);
+                $doc->extension = $ext;
+
+                return $doc;
+            });
+        } catch (RuntimeException) {
+            $documents = collect();
+        }
+
+        $images = $documents->filter(fn ($doc) => $doc->is_image);
+        $files = $documents->filter(fn ($doc) => ! $doc->is_image);
+
         return view('employee.profile', compact('employee', 'documents', 'images', 'files'));
     }
 }

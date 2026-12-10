@@ -57,7 +57,9 @@
     $isApproved = ($payrollData->status_class ?? '') === 'success';
 
     $baseSalary        = (float) ($payrollData->base_salary ?? 0);
-    $mealAllowance     = (float) ($payrollData->meal_allowance ?? 0);
+    $meal = \App\Support\MealAllowanceAmounts::fromRow($payrollData);
+    $mealSeparate      = (bool) ($payrollData->meal_separate ?? $meal['separate']);
+    $mealAllowance     = $mealSeparate ? $meal['lyd'] : (float) ($payrollData->meal_allowance ?? 0);
     $totalAllowances   = (float) ($payrollData->total_allowances ?? 0);
     $totalBonuses      = (float) ($payrollData->total_bonuses ?? 0);
     $totalPenalties    = (float) ($payrollData->total_penalties ?? 0);
@@ -69,7 +71,7 @@
     $absenceDays       = (int) ($payrollData->absence_days ?? 0);
     $mealDays          = (int) ($payrollData->actual_attendance_days_for_meal ?? 0);
 
-    $earningsTotal = $baseSalary + $mealAllowance + $totalAllowances + $totalBonuses;
+    $earningsTotal = $baseSalary + ($mealSeparate ? 0 : $mealAllowance) + $totalAllowances + $totalBonuses;
     $cutsTotal = $totalPenalties + $totalAdvances + $insuranceDed + $generalDed;
     $monthLabel = \Carbon\Carbon::parse($payrollData->month)->locale('ar')->translatedFormat('F Y');
 @endphp
@@ -80,11 +82,24 @@
             <i class="fas {{ $isApproved ? 'fa-check-circle' : 'fa-clock' }}"></i>
             {{ $payrollData->status_text }} · {{ $monthLabel }}
         </span>
-        <div class="net-label">صافي المستحق</div>
-        <div class="net-value">{{ $fmt($payrollData->net_salary ?? 0) }}</div>
-        <div class="net-currency">{{ $currency }}</div>
-        @if($currency === 'USD' && ($payrollData->net_salary_in_lyd ?? 0) > 0)
-            <div class="net-conversion">ما يعادل {{ $fmt($payrollData->net_salary_in_lyd) }} دينار ليبي</div>
+        @if($mealSeparate)
+            <div class="net-label">صافي الراتب</div>
+            <div class="net-value">{{ $fmt($payrollData->net_salary ?? 0) }}</div>
+            <div class="net-currency">{{ $currency }}</div>
+            @if(($payrollData->net_salary_in_lyd ?? 0) > 0)
+                <div class="net-conversion">ما يعادل {{ $fmt($payrollData->net_salary_in_lyd) }} دينار ليبي</div>
+            @endif
+            <div class="meal-payout">
+                <div class="net-label">بدل الإعاشة يُصرف بالدينار</div>
+                <div class="meal-payout-value">{{ $fmt($mealAllowance) }} LYD</div>
+            </div>
+        @else
+            <div class="net-label">صافي المستحق</div>
+            <div class="net-value">{{ $fmt($payrollData->net_salary ?? 0) }}</div>
+            <div class="net-currency">{{ $currency }}</div>
+            @if($currency === 'USD' && ($payrollData->net_salary_in_lyd ?? 0) > 0)
+                <div class="net-conversion">ما يعادل {{ $fmt($payrollData->net_salary_in_lyd) }} دينار ليبي</div>
+            @endif
         @endif
         @if(!empty($payrollData->generated_at) && ($payrollData->source ?? '') === 'preview')
             <div class="slip-meta">آخر حساب من الشؤون: {{ \Carbon\Carbon::parse($payrollData->generated_at)->format('Y-m-d H:i') }}</div>
@@ -131,7 +146,7 @@
                 @if($baseSalary > 0)
                     <div class="line"><span class="name">الراتب الأساسي</span><span class="amt plus">+ {{ $fmt($baseSalary) }}</span></div>
                 @endif
-                @if($mealAllowance > 0)
+                @if($mealAllowance > 0 && ! $mealSeparate)
                     <div class="line">
                         <span class="name">بدل الإعاشة
                             @if(($payrollData->meal_amount_per_day ?? 0) > 0 && $mealDays > 0)
@@ -139,6 +154,18 @@
                             @endif
                         </span>
                         <span class="amt plus">+ {{ $fmt($mealAllowance) }}</span>
+                    </div>
+                @endif
+                @if($mealSeparate && $mealAllowance > 0)
+                    <div class="line">
+                        <span class="name">بدل الإعاشة
+                            <small class="meta">يُصرف بالدينار — غير مضاف لصافي الدولار
+                                @if(($payrollData->meal_amount_per_day ?? 0) > 0 && $mealDays > 0)
+                                    · {{ $fmt($payrollData->meal_amount_per_day) }} × {{ $mealDays }} يوم
+                                @endif
+                            </small>
+                        </span>
+                        <span class="amt plus">{{ $fmt($mealAllowance) }} LYD</span>
                     </div>
                 @endif
                 @forelse($allowances as $item)

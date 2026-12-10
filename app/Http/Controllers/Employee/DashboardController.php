@@ -2,36 +2,36 @@
 
 namespace App\Http\Controllers\Employee;
 
+use App\Http\Controllers\Concerns\ResolvesPortalEmployee;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
-use Carbon\Carbon;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index()
+    use ResolvesPortalEmployee;
+
+    public function index(): View|RedirectResponse
     {
         // جلب ID الموظف من الجلسة
-        $employeeId = Session::get('employee_id');
-        
-        if (!$employeeId) {
-            return redirect()->route('employee.login');
+        $employee = $this->currentEmployee();
+        if ($employee instanceof RedirectResponse) {
+            return $employee;
         }
+
+        $employeeId = (int) $employee->id;
         
-        // جلب بيانات الموظف من الـ View
-        $employee = DB::table('v_employees_portal_full')
-            ->where('id', $employeeId)
-            ->first();
-        
-        if (!$employee) {
-            Session::flush();
-            return redirect()->route('employee.login')->withErrors(['error' => 'الموظف غير موجود']);
+        $previousLogin = Session::get('previous_last_login');
+        if (! $previousLogin) {
+            try {
+                $previousLogin = optional(DB::table('portal_users')->where('employee_id', $employeeId)->first())->last_login;
+            } catch (\Throwable) {
+                $previousLogin = null;
+            }
         }
-        
-        $previousLogin = Session::has('previous_last_login')
-            ? Session::get('previous_last_login')
-            : optional(DB::table('portal_users')->where('employee_id', $employeeId)->first())->last_login;
 
         $lastVisitDate = 'أول زيارة لك';
         $lastVisitExact = null;

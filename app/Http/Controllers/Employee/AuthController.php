@@ -2,20 +2,27 @@
 
 namespace App\Http\Controllers\Employee;
 
+use App\Http\Controllers\Concerns\ResolvesPortalEmployee;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
+use Illuminate\View\View;
+use RuntimeException;
 
 class AuthController extends Controller
 {
-    public function showLoginForm()
+    use ResolvesPortalEmployee;
+
+    public function showLoginForm(): View
     {
         return view('employee.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $request->validate([
             'employee_id' => 'required|numeric',
@@ -33,20 +40,29 @@ class AuthController extends Controller
             ])->withInput($request->only('employee_id'));
         }
 
-        $employee = DB::table('v_employees_portal_full')
-            ->where('id', $employeeId)
-            ->where('is_active', 1)
-            ->first();
+        try {
+            $employee = $this->fetchEmployee($employeeId);
+        } catch (RuntimeException $e) {
+            RateLimiter::hit($throttleKey, 300);
 
-        if (! $employee) {
+            return back()->withErrors(['error' => $e->getMessage()])->withInput($request->only('employee_id'));
+        }
+
+        if (! $employee || empty($employee->is_active)) {
             RateLimiter::hit($throttleKey, 300);
 
             return back()->withErrors(['error' => 'بيانات الدخول غير صحيحة'])->withInput($request->only('employee_id'));
         }
 
-        $portalUser = DB::table('portal_users')
-            ->where('employee_id', $employeeId)
-            ->first();
+        try {
+            $portalUser = DB::table('portal_users')
+                ->where('employee_id', $employeeId)
+                ->first();
+        } catch (QueryException $e) {
+            return back()->withErrors([
+                'error' => 'جدول portal_users غير موجود في قاعدة البوابة. أنشئه يدوياً (بدون migrate).',
+            ])->withInput($request->only('employee_id'));
+        }
 
         if (! $portalUser) {
             DB::table('portal_users')->insert([
@@ -89,21 +105,23 @@ class AuthController extends Controller
         return redirect()->route('employee.dashboard');
     }
 
-    public function showChangePasswordForm()
+    public function showChangePasswordForm(): View|RedirectResponse
     {
         if (! Session::get('force_password_change')) {
             return redirect()->route('employee.login');
         }
 
-        $employeeId = Session::get('employee_id');
-        $employee = DB::table('v_employees_portal_full')
-            ->where('id', $employeeId)
-            ->first();
+        $employeeId = (int) Session::get('employee_id');
+        try {
+            $employee = $this->fetchEmployee($employeeId);
+        } catch (RuntimeException) {
+            $employee = (object) ['name' => Session::get('employee_name')];
+        }
 
         return view('employee.change-password', compact('employee'));
     }
 
-    public function changePassword(Request $request)
+    public function changePassword(Request $request): RedirectResponse
     {
         $request->validate([
             'new_password' => 'required|min:6|confirmed',
@@ -137,7 +155,7 @@ class AuthController extends Controller
         return redirect()->route('employee.login')->with('success', 'تم تغيير الرقم السري بنجاح، يرجى تسجيل الدخول بالرقم الجديد');
     }
 
-    public function logout()
+    public function logout(): RedirectResponse
     {
         Session::flush();
 

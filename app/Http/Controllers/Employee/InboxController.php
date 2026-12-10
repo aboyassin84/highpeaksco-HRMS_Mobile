@@ -1,95 +1,71 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Employee;
 
+use App\Http\Controllers\Concerns\ResolvesPortalEmployee;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use RuntimeException;
 
 class InboxController extends Controller
 {
+    use ResolvesPortalEmployee;
+
     public function index(Request $request)
     {
-        $employeeId = Session::get('employee_id');
+        $employee = $this->currentEmployee();
+        if ($employee instanceof \Illuminate\Http\RedirectResponse) {
+            return $employee;
+        }
+
+        $employeeId = (int) $employee->id;
         $search = trim((string) $request->input('q', ''));
 
         try {
-            DB::table('portal_notification_recipients')
-                ->where('employee_id', $employeeId)
-                ->where(function ($query) {
-                    $query->whereNull('read_at')->orWhereNull('delivered_at');
-                })
-                ->update([
-                    'delivered_at' => DB::raw('COALESCE(delivered_at, NOW())'),
-                    'read_at' => DB::raw('COALESCE(read_at, NOW())'),
-                    'clicked_at' => DB::raw('COALESCE(clicked_at, NOW())'),
-                    'updated_at' => now(),
-                ]);
-        } catch (\Throwable $e) {
-            // ignore until tables exist
+            $this->hrms()->post('employee/'.$employeeId.'/notifications/opened');
+        } catch (RuntimeException) {
+            // ignore until HRMS notifications are ready
         }
         session(['nav_unread' => 0, 'nav_unread_at' => now()]);
 
-        $monthKeys = collect();
+        $allItems = collect();
         try {
-            $monthKeys = DB::table('portal_notification_recipients as r')
-                ->join('portal_notifications as n', 'n.id', '=', 'r.notification_id')
-                ->where('r.employee_id', $employeeId)
-                ->selectRaw("DATE_FORMAT(n.created_at, '%Y-%m') as ym")
-                ->distinct()
-                ->orderByDesc('ym')
-                ->pluck('ym')
-                ->filter();
-        } catch (\Throwable $e) {
-            $monthKeys = collect();
+            $payload = $this->hrms()->get('employee/'.$employeeId.'/notifications', array_filter([
+                'q' => $search !== '' ? $search : null,
+            ]));
+            $allItems = collect($payload['data'] ?? [])->map(fn ($row) => (object) $row);
+            session(['nav_unread' => (int) ($payload['unread'] ?? 0), 'nav_unread_at' => now()]);
+        } catch (RuntimeException) {
+            $allItems = collect();
         }
+
+        $monthKeys = $allItems
+            ->map(function ($item) {
+                $created = (string) ($item->created_at ?? '');
+
+                return strlen($created) >= 7 ? substr($created, 0, 7) : null;
+            })
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
 
         $current = now()->format('Y-m');
         $defaultMonth = $monthKeys->contains($current) ? $current : ($monthKeys->first() ?: $current);
         $month = (string) $request->input('month', $defaultMonth);
 
-        $monthDate = now()->startOfMonth();
+        if ($month !== 'all' && ! preg_match('/^\d{4}-\d{2}$/', $month)) {
+            $month = $defaultMonth;
+        }
+
+        $items = $allItems;
         if ($month !== 'all') {
-            try {
-                $monthDate = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
-            } catch (\Throwable $e) {
-                $month = $defaultMonth;
-                $monthDate = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
-            }
+            $items = $allItems->filter(fn ($item) => str_starts_with((string) ($item->created_at ?? ''), $month));
         }
-
-        $query = DB::table('portal_notification_recipients as r')
-            ->join('portal_notifications as n', 'n.id', '=', 'r.notification_id')
-            ->where('r.employee_id', $employeeId);
-
-        if ($search !== '') {
-            $query->where(function ($inner) use ($search) {
-                $inner->where('n.title', 'like', '%'.$search.'%')
-                    ->orWhere('n.body', 'like', '%'.$search.'%');
-            });
-        }
-
-        if ($month !== 'all') {
-            $query->whereBetween('n.created_at', [
-                $monthDate->copy()->startOfMonth()->toDateTimeString(),
-                $monthDate->copy()->endOfMonth()->toDateTimeString(),
-            ]);
-        }
-
-        $items = $query->orderByDesc('n.created_at')
-            ->select(
-                'n.id',
-                'n.title',
-                'n.body',
-                'n.created_at',
-                'r.delivered_at',
-                'r.read_at',
-                'r.sent_at'
-            )
-            ->limit(200)
-            ->get();
 
         $months = collect();
         foreach ($monthKeys as $key) {
@@ -105,7 +81,7 @@ class InboxController extends Controller
         }
 
         return view('employee.inbox', [
-            'items' => $items,
+            'items' => $items->values(),
             'month' => $month,
             'search' => $search,
             'months' => $months,
@@ -116,16 +92,14 @@ class InboxController extends Controller
 
     public function read(int $id)
     {
-        $employeeId = Session::get('employee_id');
-        DB::table('portal_notification_recipients')
-            ->where('notification_id', $id)
-            ->where('employee_id', $employeeId)
-            ->whereNull('read_at')
-            ->update([
-                'read_at' => now(),
-                'clicked_at' => now(),
-                'updated_at' => now(),
-            ]);
+        $employeeId = (int) Session::get('employee_id');
+        if ($employeeId > 0) {
+            try {
+                $this->hrms()->post('employee/'.$employeeId.'/notifications/'.$id.'/read');
+            } catch (RuntimeException) {
+                // ignore
+            }
+        }
 
         return response()->json(['ok' => true]);
     }

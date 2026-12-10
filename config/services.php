@@ -31,6 +31,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'hrms' => [
+        'portal_url' => env('HRMS_PORTAL_API_URL', 'https://highpeaksco.com/HRMS/api/portal'),
+        'portal_token' => env('PORTAL_API_TOKEN', ''),
+    ],
+
     'webpush' => [
         'vapid_public_key' => env('VAPID_PUBLIC_KEY'),
         'vapid_private_key' => env('VAPID_PRIVATE_KEY'),
